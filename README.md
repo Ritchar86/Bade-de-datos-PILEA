@@ -1,77 +1,91 @@
-## Analisis facotrial Confirmatorio PILEA##
+# Confirmatory Factor Analysis of the PILEA in RStudio #
 
+# Package Installation #
+  install.packages("readxl")
+  
+  install.packages("tidyverse")
+  
+  install.packages("lavaanPlot")
 
-# Instalación de paquetes
-install.packages("readxl")
-install.packages("tidyverse")
-install.packages("lavaanPlot")
 install.packages("lavaan")
+
 install.packages("semTools")
+
 install.packages("semPlot")
+
 install.packages("Matrix")
 
 library(readxl)
+
 library(tidyverse)
+
 library(lavaan)
+
 library(lavaanPlot)
+
 library(semTools)
+
 library(semPlot)
+
 library(Matrix)
 
-# Importación de Datos
+# Data Import #
 Pilea <- read_excel("Base de datos PILEA GITHUB.xlsx")
 
-#Supuesto Normalidad#
+# Normality Assumption #
 
 install.packages("rstatix")
+
 install.packages("ggpubr")
+
 install.packages("RVAideMemoire")
 
 library(rstatix)
+
 library(ggpubr)
+
 library(RVAideMemoire)
 
 Data_normalidad <- Pilea %>%
   select(Propo_Vida_1:Propo_Vida_4)
 
-lapply(Data_normalidad, semTools:: skew) #Univariado#
-semTools::mardiaSkew(Data_normalidad) #Multivariado#
+# Multivariate Normality Tests (Mardia’s Test) # 
 
-lapply(Data_normalidad, semTools:: kurtosis) #Univariado#
+semTools::mardiaSkew(Data_normalidad) 
+
 semTools::mardiaKurtosis(Data_normalidad) #Multivariado#
 
-# Análisis factorial Confirmatorio##
-
+# Modelling for CFA #
 
 model_v_01 <- "Factor01 =~ Propo_Vida_1 + Propo_Vida_2 + Propo_Vida_3 + Propo_Vida_4"
 
-
-#ESTIMADOR LINEAL#
+# Robust Maximum Likelihood (MLR) Estimator #
 
 fit_v_01 <- cfa(model     = model_v_01,
                 data      = Pilea,
                 estimator = "mlr")
 
-
-
 summary(fit_v_01, fit.measures = TRUE, standardized = TRUE) 
 
-#Matriz de Cargas factoriales
+# Factor Loadings Matrix #
 
 Lambda <- inspect(fit_v_01, "std")$lambda
+
 Lambda
 
-#Matriz de residuales#
+# Residuals Matrix #
 
 Theta <- inspect(fit_v_01, "std")$theta
+
 Theta
 
-
-#Analisis CR (fiabilidad compuesta)/AVE,#   Confiabilidad compusta
+# Composite Reliability (CR) and Average Variance Extracted (AVE) Analysis # 
 
 CR_AVE <- function(fit){
   std <- standardizedSolution(fit)
-  # solo cargas (lambdas) y varianzas de error (theta) de indicadores
+
+# Factor Loadings (Lambdas) and Error Variances (Theta) of the Indicators #
+  
   lam <- subset(std, op == "=~", select = c("lhs","rhs","est.std"))
   err <- subset(std, op == "~~" & lhs == rhs, select = c("lhs","est.std"))
   out <- do.call(rbind, lapply(split(lam, lam$lhs), function(df){
@@ -84,12 +98,10 @@ CR_AVE <- function(fit){
   }))
   out
 }
-
 cr_ave <- CR_AVE(fit_v_01)
 cr_ave   # CR >= .70; AVE >= .50 como guía
 
-
- ### Visualizar el modelo
+ # Visualise the Model #
 semPlot::semPaths(fit_v_01, whatLabels = "std", 
                   layout = "tree2", intercepts = FALSE,
                   thresholds = FALSE, groups = "latents",
@@ -106,7 +118,6 @@ semPlot::semPaths(fit_v_01, whatLabels = "std",
                   # Orden en que aparecen los ítems
                   latents = rev(fit_v_01@pta[["vnames"]][["lv"]][[1]]))
 
-
 plot_path_v_01 <- lavaanPlot(model = fit_v_01, coefs = TRUE, stand = TRUE, 
                              graph_options = list(
                                layout = "circo" # Otras opciones: dot, fdp
@@ -114,25 +125,13 @@ plot_path_v_01 <- lavaanPlot(model = fit_v_01, coefs = TRUE, stand = TRUE,
 save_png(plot_path_v_01, "plot_path_v_01.png",
          width = 2000)
 
-
+# Reliability Alpha and Omega #
 
 reliability(fit_v_01)
 
+# Measurement Invariance Analysis by Gender #
 
-#INVARIAVZA POR SEXO#
-
-
-View(Pilea)
-
-# Invarianza de Medición por SExo# ----
-
-#install.packages("semTools")
-library(semTools)
-
-install.packages("lavaan.mi")
-library(lavaan.mi)
-
-## Invarianza configuracional ----
+# Configural Invariance #
 inva_configural <- measEq.syntax(
   configural.model = model_v_01,
   data             = Pilea,
@@ -145,7 +144,7 @@ inva_configural <- measEq.syntax(
 
 summary(inva_configural, fit.measures = TRUE, standardize = TRUE)
 
-## Invarianza métrica ----
+# Metric (Factor Loading) Invariance #
 inva_metrica <- measEq.syntax(
   configural.model = model_v_01,
   data             = Pilea,
@@ -158,11 +157,7 @@ inva_metrica <- measEq.syntax(
 
 summary(inva_metrica, fit.measures = TRUE, standardize = TRUE)
 
-
-# Comparar los modelos:
-summary(compareFit(inva_configural,inva_metrica))
-
-## Invarianza escalar ----
+# Scalar (Intercept) Invariancer #
 inva_escalar <- measEq.syntax(
   configural.model = model_v_01,
   data             = Pilea,
@@ -176,10 +171,7 @@ inva_escalar <- measEq.syntax(
 
 summary(inva_escalar, fit.measures = TRUE, standardize = TRUE)
 
-# Comparar los modelos:
-summary(compareFit(inva_configural,inva_metrica, inva_escalar))
-
-### Invarianza estricta ----
+# Strict Measurement Invariance #
 inva_estricta <- measEq.syntax(
   configural.model = model_v_01,
   data             = Pilea,
@@ -197,64 +189,23 @@ summary(inva_estricta, fit.measures = TRUE, standardize = TRUE)
 summary(compareFit(inva_configural,inva_metrica, inva_escalar,
                    inva_estricta))
 
+# Latent Mean Differences by Gender #
 
-## Bucle de invarianza (HSQ) ----
-
-test.seq <- c("thresholds","loadings","intercepts",
-              "residuals")
-name.test.seq <- c("thresholds", "metric (weak)",
-                   "scalar (strong)",
-                   "strict (residual)")
-meq.list_hsq <- list()
-for (i in 0:length(test.seq)) {
-  if (i == 0L) {
-    meq.label <- "configural"
-    group.equal <- ""
-  } else {
-    meq.label <- name.test.seq[i]
-    group.equal <- test.seq[1:i]
-  }
-  meq.list_hsq[[meq.label]] <- measEq.syntax(
-    configural.model = model_v_01,
-    data             = Pilea, 
-    estimator        = "ml",
-    ID.cat           = "Wu.Estabrook.2016",
-    group            = "Sexo",
-    parameterization = "theta",
-    group.equal      = group.equal,
-    return.fit       = TRUE
-  )
-}
-
-
-invarianza_hsq <- compareFit(meq.list_hsq)
-summary(invarianza_hsq)
-
-
-#DIFERENCIA DE MEDIAS LATENTES#
-
-# Definir el modelo de medición
-
+# Measurement Model Specification #
 
 model_v_02 <- "F1 =~ Propo_Vida_1 + Propo_Vida_2 + Propo_Vida_3 + Propo_Vida_4
                
-#Establecer medias latentes  #F = femenino, M = masculino#
-
 F1 ~ c(M_Ff1, M_Mf1)*1
               
-# Fijar la media de referencia (ejemplo: Sexo Femenino)
-              M_Ff1 == 0 # Fijar la media en 0
-              
-# calculo de diferencias
-    dif.F_M.f1 := M_Ff1 - M_Mf1"
+# Fixing the Reference Mean in the Female Group #
 
+M_Ff1 == 0               
 
-# Configuración de opciones
+# Calculation of Differences #
 
+dif.F_M.f1 := M_Ff1 - M_Mf1"
 
-options(width = 120)
-
-# Análisis factorial confirmatorio con comparación de medias latentes
+# onfirmatory Factor Analysis with Latent Mean Differences#
 fit_comp <- cfa(
   model = model_v_02,
   data = Pilea,
@@ -265,16 +216,9 @@ fit_comp <- cfa(
   meanstructure = TRUE
 )
 
-# Resumen del ajuste del modelo con medidas estándar
+# Summary of Model Fit with Standard Measures #
 summary(
   fit_comp, 
   fit.measures = TRUE, 
   standardized = TRUE
 )
-
-# Solución estandarizada para la comparación de medias
-standardizedsolution(fit_comp) %>%
-  filter(op == ":=")
-
-
-
